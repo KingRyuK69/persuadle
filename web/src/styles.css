@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@theme {
+  --font-story: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-plain: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-night: #141a17;
+  --color-parchment: #f3ead6;
+  --color-ember: #f6b65b;
+  --color-river: #23576b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--color-night);
+  color: var(--color-parchment);
+  font-family: var(--font-plain);
+}
+
+canvas {
+  touch-action: none;
+}
+
+.vignette {
+  background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgb(8 12 14 / 0.32) 100%);
+}
+
+.legible {
+  text-shadow:
+    0 1px 2px rgb(8 12 10 / 0.8),
+    0 0 22px rgb(8 12 10 / 0.7);
+}
+
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.scroll-cue {
+  animation: scroll-cue 1.8s ease-in-out infinite;
+}
+
+@keyframes scroll-cue {
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal both linear;
+      animation-timeline: view();
+      animation-range: entry 5% cover 32%;
+    }
+
+    .hero-drift {
+      animation: hero-drift both linear;
+      animation-timeline: scroll(nearest);
+      animation-range: 0 100svh;
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(52px);
+  }
+}
+
+@keyframes hero-drift {
+  to {
+    transform: translateY(18%) scale(1.14);
+  }
+}
+
+.popup {
+  animation: popup 0.85s cubic-bezier(0.15, 0.8, 0.3, 1) both;
+  text-shadow:
+    0 2px 0 rgb(20 16 12 / 0.75),
+    0 0 10px rgb(20 16 12 / 0.6);
+}
+
+@keyframes popup {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.5);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -24px) scale(1.22);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -78px) scale(0.92);
+  }
+}
+
+.oil-drop {
+  animation: oil-drop 1.5s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+}
+
+.oil-wave {
+  animation: oil-wave 1.6s linear infinite;
+}
+
+@keyframes oil-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(66px);
+  }
+}
+
+@keyframes oil-wave {
+  to {
+    transform: translateX(-40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oil-drop,
+  .oil-wave,
+  .scroll-cue {
+    animation: none;
+  }
+
+  .rise {
+    animation: none;
+  }
+}

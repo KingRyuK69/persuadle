@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b2420" />
+    <meta name="description" content="A free browser adventure. Ride out from the last lit town, fight slimes, race the lantern road, and talk a stone man back to life." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Persuadle World</title>
+      <script>
+      // Just after an update, a page can ask for files of the version before. Loading it again fixes that.
+      function startAgain() {
+        const last = Number(sessionStorage.getItem("persuadle.restarted"));
+        if (Date.now() - last < 20000) return;
+        sessionStorage.setItem("persuadle.restarted", String(Date.now()));
+        location.reload();
+      }
+      addEventListener("persuadle:missing-file", startAgain);
+      addEventListener(
+        "error",
+        ({ target }) => {
+          if (target.tagName === "SCRIPT" || target.rel === "stylesheet") startAgain();
+        },
+        true,
+      );
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "id": "oren",
+  "name": "Oren",
+  "opening_line": "Sample: hello, traveller.",
+  "starting_trust": 20,
+  "persona": "A tired lantern-keeper.",
+  "secret": "They miss an old friend.",
+  "until_won": "Do not say who the friend is.",
+  "wins_trust": "Kind, specific questions.",
+  "loses_trust": "Orders and threats.",
+  "freed_line": "Sample: thank you. Light the lantern.",
+  "fallback_turns": [
+    {
+      "mood": "wary",
+      "delta": 8,
+      "line": "Sample reply one."
+    },
+    {
+      "mood": "curious",
+      "delta": 14,
+      "line": "Sample reply two."
+    },
+    {
+      "mood": "sad",
+      "delta": 16,
+      "line": "Sample reply three."
+    },
+    {
+      "mood": "warm",
+      "delta": 18,
+      "line": "Sample reply four."
+    },
+    {
+      "mood": "warm",
+      "delta": 20,
+      "line": "Sample reply five."
+    },
+    {
+      "mood": "warm",
+      "delta": 20,
+      "line": "Sample reply six."
+    }
+  ]
+}

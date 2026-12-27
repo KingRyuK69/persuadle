@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "Persuadle World",
+  "short_name": "Persuadle",
+  "start_url": "/#adventure",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#1b2420",
+  "theme_color": "#1b2420",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

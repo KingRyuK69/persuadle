@@ -1,0 +1,86 @@
+[project]
+name = "persuadle"
+version = "0.1.0"
+description = "Conversation server for Persuadle World."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.5",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.0",
+    "pydantic-settings>=2.16.4",
+    "pyjwt[crypto]>=2.15.1",
+    "psycopg[binary]>=3.3.0",
+    "sqlalchemy[asyncio]>=2.0.45",
+    "uvicorn>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PTH", "N", "C4", "RET"]
+
+[tool.pyright]
+include = ["src", "tests"]
+strict = ["src"]
+pythonVersion = "3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "persuadle"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain stays pure"
+type = "forbidden"
+source_modules = ["persuadle.domain"]
+forbidden_modules = [
+    "persuadle.ports",
+    "persuadle.services",
+    "persuadle.adapters",
+    "persuadle.entrypoints",
+    "persuadle.container",
+    "persuadle.config",
+    "httpx",
+    "fastapi",
+    "pydantic",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services depend on ports, never on adapters or vendors"
+type = "forbidden"
+source_modules = ["persuadle.services", "persuadle.ports"]
+forbidden_modules = [
+    "persuadle.adapters",
+    "persuadle.entrypoints",
+    "persuadle.container",
+    "httpx",
+    "sqlalchemy",
+    "jwt",
+    "fastapi",
+]
+
+[[tool.importlinter.contracts]]
+name = "Entrypoints reach adapters only through the container"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["persuadle.entrypoints"]
+forbidden_modules = ["persuadle.adapters", "httpx"]
+
+[dependency-groups]
+dev = [
+    "alembic>=1.17.0",
+    "import-linter>=2.15",
+    "pyright>=1.1.414",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.17.0",
+]

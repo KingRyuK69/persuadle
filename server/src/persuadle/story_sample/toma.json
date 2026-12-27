@@ -1,0 +1,44 @@
+{
+  "id": "toma",
+  "name": "Toma",
+  "opening_line": "Sample: looking for a horse?",
+  "starting_trust": 10,
+  "persona": "A stable keeper who loves his horses.",
+  "secret": "They miss an old friend.",
+  "until_won": "Do not say who the friend is.",
+  "wins_trust": "Kind, specific questions.",
+  "loses_trust": "Orders and threats.",
+  "freed_line": "Sample: he is yours. Be kind to him.",
+  "fallback_turns": [
+    {
+      "mood": "wary",
+      "delta": 8,
+      "line": "Sample answer one."
+    },
+    {
+      "mood": "curious",
+      "delta": 14,
+      "line": "Sample answer two."
+    },
+    {
+      "mood": "sad",
+      "delta": 16,
+      "line": "Sample answer three."
+    },
+    {
+      "mood": "warm",
+      "delta": 18,
+      "line": "Sample answer four."
+    },
+    {
+      "mood": "warm",
+      "delta": 20,
+      "line": "Sample answer five."
+    },
+    {
+      "mood": "warm",
+      "delta": 20,
+      "line": "Sample answer six."
+    }
+  ]
+}

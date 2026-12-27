@@ -1,0 +1,154 @@
+{
+  "quests": [
+    {
+      "title": "Sample quest 1",
+      "brief": "Sample message for quest 1.",
+      "task": "Register at the guild hall",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 2",
+      "brief": "Sample message for quest 2.",
+      "task": "Defeat slimes in Dewfield",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 3",
+      "brief": "Sample message for quest 3.",
+      "task": "Mine songstone in the quarry",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 4",
+      "brief": "Sample message for quest 4.",
+      "task": "Buy the horse at the stable",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 5",
+      "brief": "Sample message for quest 5.",
+      "task": "Finish the ring race in under 30 seconds",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 6",
+      "brief": "Sample message for quest 6.",
+      "task": "Defeat the slime king",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 7",
+      "brief": "Sample message for quest 7.",
+      "task": "Return to the guild hall",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 8",
+      "brief": "Sample message for quest 8.",
+      "task": "Clear two dungeon floors",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 9",
+      "brief": "Sample message for quest 9.",
+      "task": "Defeat the knight",
+      "tip": "Follow the arrow."
+    },
+    {
+      "title": "Sample quest 10",
+      "brief": "Sample message for quest 10.",
+      "task": "Return to the guild hall",
+      "tip": "Follow the arrow."
+    }
+  ],
+  "contracts": [
+    {
+      "title": "Sample job 1",
+      "brief": "Sample message for job 1."
+    },
+    {
+      "title": "Sample job 2",
+      "brief": "Sample message for job 2."
+    },
+    {
+      "title": "Sample job 3",
+      "brief": "Sample message for job 3."
+    },
+    {
+      "title": "Sample job 4",
+      "brief": "Sample message for job 4."
+    },
+    {
+      "title": "Sample job 5",
+      "brief": "Sample message for job 5."
+    }
+  ],
+  "maela": {
+    "register": "Sample: register.",
+    "welcome": "Sample: welcome.",
+    "idle": "Sample: idle."
+  },
+  "edrane": {
+    "wakes": "Sample: wakes.",
+    "rages": "Sample: rages.",
+    "falls": "Sample: falls."
+  },
+  "hints": {
+    "oren": [
+      {
+        "upTo": 40,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      },
+      {
+        "upTo": 70,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      },
+      {
+        "upTo": 101,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      }
+    ],
+    "toma": [
+      {
+        "upTo": 40,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      },
+      {
+        "upTo": 75,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      },
+      {
+        "upTo": 101,
+        "tip": "Ask something kind.",
+        "tries": ["How are you?", "Can I help?"]
+      }
+    ]
+  },
+  "persuade": {
+    "oren": [
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?"
+    ],
+    "toma": [
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?",
+      "How are you?"
+    ]
+  }
+}
