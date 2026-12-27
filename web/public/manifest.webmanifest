@@ -2,11 +2,21 @@
   "id": "/",
   "name": "Persuadle World",
   "short_name": "Persuadle",
+  "description": "Some monsters need a sword. Some need a kind word.",
+  "categories": ["games"],
   "start_url": "/#adventure",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#1b2420",
+  "background_color": "#141a17",
   "theme_color": "#1b2420",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/art/hero.webp", "sizes": "1920x1080", "type": "image/webp", "form_factor": "wide", "label": "Riding through the valley" },
+    { "src": "/art/hollow.webp", "sizes": "1440x810", "type": "image/webp", "label": "Old Gloop, the first boss" }
+  ]
 }

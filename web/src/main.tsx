@@ -4,6 +4,7 @@ import { LoadingScreen } from "./game/LoadingScreen";
 import { enterLandscape } from "./game/landscape";
 import { keepGameInBrowser } from "./offline";
 import { Site } from "./site/Site";
+import "./install";
 import "./styles.css";
 
 const PLAY_HASH = "#adventure";

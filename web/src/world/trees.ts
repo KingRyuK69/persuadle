@@ -227,6 +227,11 @@ export function createTrees() {
     }),
     {
       softNormals: true,
+      // Leaves right in front of the camera thin out, so riding past a tree never hides the road.
+      surface: /* glsl */ `
+        float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (smoothstep(2.0, 7.0, distance(vWorld, cameraPosition)) < grain) discard;
+      `,
       vertexPosition: `${SWAY}
         transformed += normal * sin(uTime * 2.1 + dot(planted, vec3(1.7, 2.3, 1.1))) * 0.022 * uWind;`,
       light: /* glsl */ `
