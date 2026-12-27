@@ -1,42 +1,6 @@
-import { useEffect, useRef, useState } from "react";
 import { GetTheApp } from "./GetTheApp";
 
-type DataSaver = Navigator & { connection?: { saveData?: boolean } };
-
-/** Real play behind the title. People who save data or prefer stillness keep the picture. */
-function useFilm() {
-  const [film, setFilm] = useState<string>();
-  useEffect(() => {
-    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (isStill || (navigator as DataSaver).connection?.saveData) return;
-    const isSmall = matchMedia("(max-width: 700px)").matches;
-    const begin = () => setFilm(isSmall ? "/film/opening-tall.mp4" : "/film/opening.mp4");
-    if (document.readyState === "complete") {
-      begin();
-      return;
-    }
-    addEventListener("load", begin, { once: true });
-    return () => removeEventListener("load", begin);
-  }, []);
-  return film;
-}
-
 export function Opening({ onPlay }: { onPlay(): void }) {
-  const film = useFilm();
-  const video = useRef<HTMLVideoElement>(null);
-  const [isShowing, setIsShowing] = useState(false);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the video appears once its file is chosen.
-  useEffect(() => {
-    if (!video.current) return;
-    const watcher = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) void video.current?.play().catch(() => {});
-      else video.current?.pause();
-    });
-    watcher.observe(video.current);
-    return () => watcher.disconnect();
-  }, [film]);
-
   return (
     <header id="top" className="relative flex min-h-svh flex-col justify-end overflow-hidden">
       <img
@@ -45,18 +9,6 @@ export function Opening({ onPlay }: { onPlay(): void }) {
         fetchPriority="high"
         className="absolute inset-0 size-full object-cover"
       />
-      {film && (
-        <video
-          ref={video}
-          src={film}
-          muted
-          loop
-          playsInline
-          tabIndex={-1}
-          onPlaying={() => setIsShowing(true)}
-          className={`absolute inset-0 size-full object-cover transition-opacity duration-1000 ${isShowing ? "opacity-100" : "opacity-0"}`}
-        />
-      )}
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-linear-to-t from-night via-night/20 to-night/40"
