@@ -19,3 +19,6 @@ local/
 /server/src/persuadle/story/
 /web/src/story/
 /web/public/voices/
+
+# Finished videos for social media, made by web/scripts/film.mjs
+/promo/

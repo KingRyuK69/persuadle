@@ -47,6 +47,7 @@ async function take({
   size = [1440, 810],
   look = "wren",
   questsDone = 2,
+  floor,
   act,
 }) {
   const [width, height] = size;
@@ -70,7 +71,9 @@ async function take({
     localStorage.setItem("persuadle.adventurer", text);
     speechSynthesis.speak = () => {};
   }, JSON.stringify(save));
-  await page.goto(`${BASE}/?hold&quality=high&hour=${hour}&at=${at}#adventure`);
+  await page.goto(
+    `${BASE}/?hold&quality=high&hour=${hour}&at=${at}${floor === undefined ? "" : `&floor=${floor}`}#adventure`,
+  );
   await page.getByRole("button", { name: "Menu" }).waitFor({ timeout: 40000 });
   const turnCamera = (dx, dy = 0) =>
     page.evaluate(
@@ -128,15 +131,56 @@ const PICTURES = [
     act: async (_page, look) => look(-60, -25),
   },
   { name: "town", at: "0,65", hour: 10 },
+  {
+    name: "dewfield",
+    at: "57,32",
+    look: "kai",
+    hour: 16.4,
+    act: async (page, look) => {
+      await look(500);
+      await page.waitForTimeout(1500);
+    },
+  },
+  {
+    name: "stable",
+    at: "-12.6,72",
+    hour: 9.4,
+    act: async (_page, look) => look(395, -10),
+  },
+  {
+    name: "stair",
+    at: "-35.5,-73",
+    hour: 19.4,
+    questsDone: 9,
+    act: async (page, look) => {
+      await look(748, -20);
+      await page.keyboard.press("KeyW", { delay: 260 });
+    },
+  },
+  {
+    name: "hall",
+    at: "700,-3",
+    floor: 0,
+    questsDone: 7,
+    act: async (_page, look) => look(30, -10),
+  },
+  {
+    name: "edrane",
+    at: "1100,-24",
+    floor: 2,
+    look: "ash",
+    questsDone: 7,
+    act: async (page) => page.waitForTimeout(1500),
+  },
   { name: "quarry", at: "-72,17", hour: 9.2 },
   {
     name: "run",
-    at: "19,59",
-    questsDone: 4,
+    at: "6,44",
+    questsDone: 9,
     hour: 17,
     act: async (page, look) => {
-      await look(560);
-      await ride(page, 0.35);
+      await look(-390);
+      await ride(page, 0.05);
     },
   },
   {
