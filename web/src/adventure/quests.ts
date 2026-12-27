@@ -202,6 +202,19 @@ function advances(quest: Quest, deed: Deed, progress: number): boolean {
   return true;
 }
 
+/** Some jobs can be done before anyone asks. Those are ticked off, reward and all. */
+export function catchUp(adventurer: Adventurer): Adventurer {
+  const quest = questFor(adventurer.questsDone);
+  if (quest.needs !== "boughtHorse" || !adventurer.hasHorse) return adventurer;
+  return catchUp({
+    ...adventurer,
+    xp: adventurer.xp + quest.xp,
+    gold: adventurer.gold + quest.gold,
+    questsDone: adventurer.questsDone + 1,
+    progress: 0,
+  });
+}
+
 export function record(before: Adventurer, deed: Deed): Outcome {
   if (deed.type === "befriended" && before.friends.includes(deed.who)) {
     return { adventurer: before, finished: undefined, rankedUp: undefined };
@@ -214,7 +227,7 @@ export function record(before: Adventurer, deed: Deed): Outcome {
     deed.type === "raced"
       ? Math.min(deed.seconds, before.bestRaceSeconds ?? deed.seconds)
       : before.bestRaceSeconds;
-  const adventurer: Adventurer = {
+  const adventurer = catchUp({
     ...before,
     bestRaceSeconds,
     xp: before.xp + loot.xp + (finished?.xp ?? 0),
@@ -228,7 +241,7 @@ export function record(before: Adventurer, deed: Deed): Outcome {
     ore: before.ore + loot.ore,
     questsDone: before.questsDone + (finished ? 1 : 0),
     progress: finished ? 0 : progress,
-  };
+  });
   const rank = rankOf(adventurer.xp).letter;
   return { adventurer, finished, rankedUp: rank === rankOf(before.xp).letter ? undefined : rank };
 }

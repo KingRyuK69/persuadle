@@ -8,8 +8,9 @@ import {
   improveBlade,
   rankOf,
 } from "../src/adventure/adventurer";
-import { questFor, record, STORY } from "../src/adventure/quests";
+import { isStoryDone, type Quest, questFor, record, STORY } from "../src/adventure/quests";
 import { parseAdventurer } from "../src/adventure/saves";
+import type { EnemyName } from "../src/world/enemies";
 
 const WHOLE_STORY: Deed[] = [
   { type: "registered" },
@@ -152,4 +153,32 @@ test("clearing the first floor twice is not clearing two floors", () => {
   const twice = record(once, { type: "cleared", floor: 0 }).adventurer;
   expect(twice).toMatchObject({ questsDone: 7, progress: 1 });
   expect(record(twice, { type: "cleared", floor: 1 }).adventurer.questsDone).toBe(8);
+});
+
+test("no order of doing things can leave the story stuck", () => {
+  const deedFor = (quest: Quest, progress: number): Deed => {
+    if (quest.needs === "slew") return { type: "slew", what: quest.what as EnemyName };
+    if (quest.needs === "cleared") return { type: "cleared", floor: progress };
+    if (quest.needs === "raced") return { type: "raced", seconds: 20 };
+    if (quest.needs === "boughtHorse") return { type: "boughtHorse", price: 80 };
+    return { type: quest.needs } as Deed;
+  };
+  for (let boughtAfter = 0; boughtAfter < 4; boughtAfter++) {
+    let adventurer = createAdventurer("Early", "kai");
+    for (let step = 0; step < 60 && !isStoryDone(adventurer.questsDone); step++) {
+      if (!adventurer.hasHorse && adventurer.questsDone >= boughtAfter)
+        adventurer = record(adventurer, { type: "boughtHorse", price: 80 }).adventurer;
+      const quest = questFor(adventurer.questsDone);
+      expect(quest.needs === "boughtHorse" && adventurer.hasHorse).toBe(false);
+      adventurer = record(adventurer, deedFor(quest, adventurer.progress)).adventurer;
+    }
+    expect(isStoryDone(adventurer.questsDone)).toBe(true);
+  }
+});
+
+test("a save stuck on buying the horse carries on, with its reward", () => {
+  const stuck = { ...createAdventurer("Stuck", "kai"), questsDone: 3, hasHorse: true, xp: 100 };
+  const saved = parseAdventurer(JSON.stringify(stuck));
+  expect(saved?.questsDone).toBe(4);
+  expect(saved?.xp).toBe(130);
 });

@@ -1,4 +1,5 @@
 import type { Popup } from "../world/World";
+import { type Feed, useFeed } from "./Feed";
 
 const STYLE: Record<Popup["kind"], string> = {
   hit: "text-white text-2xl lg:text-3xl",
@@ -7,7 +8,8 @@ const STYLE: Record<Popup["kind"], string> = {
   gain: "text-[#bff29a] text-lg lg:text-2xl",
 };
 
-export function Popups({ popups }: { popups: readonly Popup[] }) {
+export function Popups({ feed }: { feed: Feed<readonly Popup[]> }) {
+  const popups = useFeed(feed, (shown) => shown);
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       {popups.map(({ id, kind, text, left, top }) => (

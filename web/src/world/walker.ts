@@ -71,7 +71,12 @@ export class Walker {
     this.velocity.x += (Math.sin(direction) * topSpeed - this.velocity.x) * grip;
     this.velocity.z += (Math.cos(direction) * topSpeed - this.velocity.z) * grip;
 
+    const { x: fromX, z: fromZ } = this.position;
     this.tryMove(this.velocity.x * delta, this.velocity.z * delta);
+    if (delta > 0) {
+      this.velocity.x = slowed(this.velocity.x, (this.position.x - fromX) / delta);
+      this.velocity.z = slowed(this.velocity.z, (this.position.z - fromZ) / delta);
+    }
     const jumped = controls.takeJump() && !this.airborne;
     if (jumped) {
       this.velocity.y = gait.jump;
@@ -81,6 +86,11 @@ export class Walker {
     if (amount <= 0.05) this.lean = lerp(this.lean, 0, 1 - Math.exp(-delta * 6));
     this.speed = Math.hypot(this.velocity.x, this.velocity.z);
     return jumped;
+  }
+
+  /** Moves sideways out of the saddle, unless something is in the way. */
+  stepAside(distance: number): void {
+    this.tryMove(Math.cos(this.facing) * distance, -Math.sin(this.facing) * distance);
   }
 
   face(spot: Spot, delta: number): void {
@@ -160,9 +170,9 @@ export class Walker {
       x = bounds.x + ((x - bounds.x) * bounds.radius) / fromCenter;
       z = bounds.z + ((z - bounds.z) * bounds.radius) / fromCenter;
     }
-    if (isPond(x, z) && groundHeight(x, z) < WADING_DEPTH) return;
-    position.x = x;
-    position.z = z;
+    if (!isTooDeep(x, z)) position.set(x, position.y, z);
+    else if (!isTooDeep(x, position.z)) position.x = x;
+    else if (!isTooDeep(position.x, z)) position.z = z;
   }
 
   private applyHeight(delta: number): void {
@@ -188,6 +198,13 @@ export class Walker {
   }
 }
 
-function isPond(x: number, z: number): boolean {
-  return Math.hypot(x - POND.x, z - POND.z) < POND.radius * 1.6;
+/** What is left of a speed after bumping into something. */
+function slowed(wanted: number, managed: number): number {
+  return Math.abs(managed) < Math.abs(wanted) ? managed : wanted;
+}
+
+function isTooDeep(x: number, z: number): boolean {
+  return (
+    Math.hypot(x - POND.x, z - POND.z) < POND.radius * 1.6 && groundHeight(x, z) < WADING_DEPTH
+  );
 }

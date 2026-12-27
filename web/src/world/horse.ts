@@ -11,6 +11,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { enchant } from "./enchant";
 import { loft, type Slice } from "./loft";
+import { createPoseBlend } from "./motion";
 import { clamp01, lerp } from "./noise";
 
 const SIZE = 1.12;
@@ -19,6 +20,8 @@ export const SADDLE_HEIGHT = 1.52 * SIZE;
 
 export interface Horse {
   root: Group;
+  /** How far its back is above or below where it stands, for whoever is riding. */
+  readonly rise: number;
   animate(speed: number, time: number, delta: number, airborne: boolean): void;
 }
 
@@ -303,17 +306,22 @@ export function createHorse(): Horse {
 
   let stride = 0;
   let gallop = 0;
+  let bob = 0;
+  const join = createPoseBlend([body, neck, head, ...legs.flatMap(({ hip, knee }) => [hip, knee])]);
   return {
     root,
+    get rise() {
+      return body.position.y * SIZE;
+    },
     animate(speed, time, delta, airborne) {
       gallop = lerp(gallop, clamp01((speed - 5) / 11), 1 - Math.exp(-delta * 5));
-      stride += delta * (speed > 0.3 ? 4.2 + speed * 0.62 : 0);
+      const step = delta * (4.2 * clamp01(speed) + speed * 0.62);
+      stride += step;
+      bob += step * lerp(2, 1, gallop);
       const reach = Math.min(1, speed / 3.5) * lerp(0.42, 1, gallop);
       const idle = 1 - Math.min(1, speed / 2);
       body.position.y =
-        Math.sin(stride * lerp(2, 1, gallop) + 0.4) *
-          lerp(0.022, 0.085, gallop) *
-          Math.min(1, speed) +
+        Math.sin(bob + 0.4) * lerp(0.022, 0.085, gallop) * Math.min(1, speed) +
         Math.sin(time * 1.4) * 0.006 * idle;
       body.rotation.x = Math.sin(stride - 0.7) * 0.085 * gallop - (airborne ? 0.16 : 0);
       neck.rotation.x =
@@ -339,6 +347,7 @@ export function createHorse(): Horse {
         const lifted = Math.max(0, Math.cos(swing));
         knee.rotation.x = lifted * (isFront ? 1.5 : 1.05) * reach + (isFront ? 0 : -0.06);
       }
+      join(String(airborne), 0.2, delta);
     },
   };
 }
