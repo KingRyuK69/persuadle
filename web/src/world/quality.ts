@@ -10,12 +10,11 @@ export interface Quality {
   bloom: boolean;
   /** How far shadows reach, in metres. */
   shadowReach: number;
-  smoothEdges: boolean;
 }
 
 export const QUALITIES: Record<QualityName, Quality> = {
   low: {
-    pixelRatio: 1.15,
+    pixelRatio: 1.5,
     grassBlades: 12000,
     grassArea: 24,
     plants: 0.22,
@@ -23,10 +22,9 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 768,
     bloom: false,
     shadowReach: 17,
-    smoothEdges: false,
   },
   medium: {
-    pixelRatio: 1.5,
+    pixelRatio: 2,
     grassBlades: 34000,
     grassArea: 34,
     plants: 0.5,
@@ -34,10 +32,9 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 1024,
     bloom: false,
     shadowReach: 22,
-    smoothEdges: true,
   },
   high: {
-    pixelRatio: 1.5,
+    pixelRatio: 2,
     grassBlades: 110000,
     grassArea: 54,
     plants: 1,
@@ -45,7 +42,6 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 2048,
     bloom: true,
     shadowReach: 30,
-    smoothEdges: true,
   },
 };
 
@@ -59,7 +55,7 @@ export function isQualityName(value: string | null): value is QualityName {
   return QUALITY_NAMES.includes(value as QualityName);
 }
 
-const REMEMBERED = "persuadle.quality";
+const REMEMBERED = "persuadle.picture";
 
 export function rememberQuality(name: QualityName): void {
   try {
@@ -69,7 +65,7 @@ export function rememberQuality(name: QualityName): void {
   }
 }
 
-/** Phones start light. A phone's processor says nothing about how fast it can draw. */
+/** Phones start in the middle and ease off from there if they need to. */
 export function suggestedQuality(): QualityName {
   try {
     const remembered = localStorage.getItem(REMEMBERED);
@@ -77,5 +73,5 @@ export function suggestedQuality(): QualityName {
   } catch {
     return "low";
   }
-  return matchMedia("(pointer: coarse)").matches ? "low" : "high";
+  return matchMedia("(pointer: coarse)").matches ? "medium" : "high";
 }

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-/** Films short clips of the real game, for the website and for promotion. */
+/** Films short clips of the real game, for promotion. */
 const BASE = process.env.GAME_URL ?? "http://localhost:4173";
 const OUTPUT = process.env.FILM_FOLDER ?? "test-results/film";
 const SHAPES = { wide: { width: 1280, height: 720 }, tall: { width: 720, height: 1280 } };
