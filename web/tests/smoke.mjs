@@ -292,16 +292,24 @@ const SCENES = {
     await page.reload();
     await page.getByRole("button", { name: "Begin" }).click({ timeout: 40000 });
     await settled(page);
-    await page.waitForTimeout(900);
+    const hasPlayed = (count) =>
+      hasVoices &&
+      page.waitForFunction(
+        (wanted) =>
+          window.spoken.filter((name) => /^[0-9a-f]{16}\.m4a$/.test(name)).length >= wanted,
+        count,
+        { timeout: 8000 },
+      );
+    await hasPlayed(1);
     await page.keyboard.press("KeyF");
-    await page.waitForTimeout(900);
+    await hasPlayed(2);
     await page.getByRole("button", { name: "Speak" }).click();
     await page.getByText("press the button again").waitFor();
     await page.waitForTimeout(1200);
     await page.getByRole("button", { name: "Stop and send" }).click();
     await page.getByText("You: “Is he a good horse to ride?”").waitFor();
     await page.getByText(toma.fallback_turns[0].line).waitFor();
-    await page.waitForTimeout(900);
+    await hasPlayed(3);
     const spoken = await page.evaluate(() => window.spoken);
     const lines = spoken.filter((name) => /^[0-9a-f]{16}\.m4a$/.test(name));
     if ((hasVoices && lines.length !== 3) || spoken.some((name) => /robot|NotAllowed/.test(name)))
