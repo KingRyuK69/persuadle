@@ -20,17 +20,12 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import type { Daylight } from "./daylight";
 import { shared } from "./enchant";
 import { type FrameReport, summarizeFrames } from "./frameMeter";
-import { lowerQuality, QUALITIES, type QualityName, rememberQuality } from "./quality";
+import { Pacing, usualFps } from "./pacing";
+import { QUALITIES, type QualityName, rememberQuality } from "./quality";
 
 const SHADOW_DEPTH = 150;
-const SMOOTH_FPS = 52;
-const FAR_TOO_SLOW_FPS = 36;
-/** Easing off has to buy at least this much speed to be kept. */
-const WORTHWHILE_GAIN = 1.06;
 const CHECK_SECONDS = 1.2;
 const WARMUP_FRAMES = 20;
-const SHARPNESS_STEP = 0.14;
-const LOWEST_SHARPNESS = 0.55;
 
 export interface SpeedReport extends FrameReport {
   quality: QualityName;
@@ -45,7 +40,6 @@ export class Stage {
   readonly camera = new PerspectiveCamera(52, 1, 0.1, 1100);
   quality: QualityName = "medium";
 
-  private isAdapting: boolean;
   private readonly renderer: WebGLRenderer;
   private readonly composer: EffectComposer;
   private readonly bloom = new UnrealBloomPass(new Vector2(1, 1), 0.2, 0.75, 0.92);
@@ -57,20 +51,20 @@ export class Stage {
   private measuring: number[] | undefined;
   private warmup = WARMUP_FRAMES;
   private sharpness = 1;
-  private before: { fps: number; quality: QualityName; sharpness: number } | undefined;
+  private pacing: Pacing;
   private readonly across = new Vector3();
   private readonly along = new Vector3();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    adaptive: boolean,
+    private readonly isAdapting: boolean,
     firstQuality: QualityName,
     private readonly onQuality: (quality: QualityName) => void,
   ) {
-    this.isAdapting = adaptive;
+    this.pacing = new Pacing({ quality: firstQuality, sharpness: 1 });
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: QUALITIES[firstQuality].smoothEdges,
+      antialias: true,
       powerPreference: "high-performance",
     });
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -113,6 +107,11 @@ export class Stage {
   }
 
   setQuality(name: QualityName): void {
+    this.pacing = new Pacing({ quality: name, sharpness: 1 });
+    this.show(name, 1);
+  }
+
+  private show(name: QualityName, sharpness: number): void {
     this.quality = name;
     const { shadowSize, shadowReach } = QUALITIES[name];
     Object.assign(this.sun.shadow.camera, {
@@ -127,7 +126,7 @@ export class Stage {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    this.sharpness = 1;
+    this.sharpness = sharpness;
     this.restartChecks();
     this.resize();
     this.onQuality(name);
@@ -228,38 +227,16 @@ export class Stage {
     if (!this.isAdapting) return;
     this.frames.push(elapsed);
     if (this.frames.length < CHECK_SECONDS * 20) return;
-    const { seconds, averageFps } = summarizeFrames(this.frames);
-    if (seconds < CHECK_SECONDS) return;
+    if (this.frames.reduce((sum, time) => sum + time, 0) < CHECK_SECONDS) return;
+    const { quality, sharpness } = this.pacing.judge(usualFps(this.frames));
     this.frames = [];
-    if (averageFps >= SMOOTH_FPS) {
-      if (this.before && this.before.quality !== this.quality) rememberQuality(this.quality);
-      this.before = undefined;
-    } else if (this.before && averageFps < this.before.fps * WORTHWHILE_GAIN) this.giveBack();
-    else this.easeOff(averageFps);
-  }
-
-  /** The browser is holding the speed down, as phones do to save power. Keep the better picture. */
-  private giveBack(): void {
-    const { before } = this;
-    this.isAdapting = false;
-    this.before = undefined;
-    if (!before) return;
-    if (before.quality !== this.quality) this.setQuality(before.quality);
-    this.sharpness = before.sharpness;
-    this.resize();
-  }
-
-  private easeOff(fps: number): void {
-    this.before = { fps, quality: this.quality, sharpness: this.sharpness };
-    const lower = lowerQuality(this.quality);
-    const canSoften = this.sharpness - SHARPNESS_STEP >= LOWEST_SHARPNESS;
-    if (lower && (fps < FAR_TOO_SLOW_FPS || !canSoften)) this.setQuality(lower);
-    else if (canSoften) {
-      this.sharpness -= SHARPNESS_STEP;
+    if (quality !== this.quality) {
+      this.show(quality, sharpness);
+      rememberQuality(quality);
+    } else if (sharpness !== this.sharpness) {
+      this.sharpness = sharpness;
       this.restartChecks();
       this.resize();
-    } else {
-      this.isAdapting = false;
     }
   }
 }
