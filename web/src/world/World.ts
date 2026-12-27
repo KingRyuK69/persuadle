@@ -16,6 +16,7 @@ import { createFigure, type Figure, HIP_HEIGHT, type Outfit } from "./figure";
 import { groundHeight } from "./ground";
 import { createHorse, SADDLE_HEIGHT } from "./horse";
 import { BURST_RADIUS, ELEMENTS, type Element, Magic } from "./magic";
+import { trail } from "./motion";
 import { clamp01, lerp } from "./noise";
 import {
   DEWFIELD,
@@ -77,6 +78,13 @@ const HEAL_DELAY = 4;
 const SAFE_SECONDS_AFTER_HIT = 0.9;
 const BEACON_HIDES_WITHIN = 7;
 const HOOF_RATE = 0.42;
+/** A little under two frames, so the map and arrow move with the world. */
+const HUD_SECONDS = 0.03;
+const EYE_ON_FOOT = 1.72;
+const EYE_ON_HORSE = 2.75;
+const CAMERA_CATCH_UP = 16;
+const SADDLE_LIFT = SADDLE_HEIGHT - HIP_HEIGHT + 0.09;
+const STEP_DOWN = 1.15;
 const SLIME_COLORS = ["#2a9fe0", "#54c43c", "#f0669f", "#f5a81e"] as const;
 
 const MAELA: Outfit = {
@@ -218,6 +226,15 @@ export class World {
   };
   private readonly walker: Walker;
   private readonly cameraTarget = new Vector3();
+  /** The point the camera circles, a little behind the hero. */
+  private readonly focus = new Vector3();
+  private readonly heroBefore = new Vector3();
+  private eyeHeight = EYE_ON_FOOT;
+  private pullBack = 5.2;
+  /** What is left of the last scene's camera, or of getting in and out of the saddle. */
+  private readonly cameraSlip = new Vector3();
+  private readonly targetSlip = new Vector3();
+  private readonly heroSlip = new Vector3();
   private readonly horseSpot = new Vector3();
 
   private previousTime = 0;
@@ -349,7 +366,7 @@ export class World {
       this.hero.root,
     );
     this.stage.setQuality(options.quality);
-    this.placeCamera(1);
+    this.snapCamera();
   }
 
   get spot(): Spot {
@@ -361,7 +378,7 @@ export class World {
     if (floor !== undefined) {
       this.goBelow(floor);
       if (start) this.walker.moveTo(start);
-      this.placeCamera(1);
+      this.snapCamera();
     }
     this.update(0);
     await this.stage.prepare();
@@ -426,7 +443,7 @@ export class World {
     this.walker.moveTo(spot);
     this.sparks.burst(spot, 1, "#9fd4ff", 40, 4.5);
     this.sounds.play("gate");
-    this.placeCamera(1);
+    this.snapCamera();
     return true;
   }
 
@@ -444,6 +461,7 @@ export class World {
       this.events.onNotice("You don't have a horse yet. Toma keeps the stable in Lanternrest.");
       return;
     }
+    this.heroSlip.y -= SADDLE_LIFT;
     this.walker.riding = true;
     this.swing = undefined;
     this.sounds.play("jump");
@@ -464,7 +482,7 @@ export class World {
     await new Promise((resolve) => setTimeout(resolve, VEIL_SECONDS * 1000));
     if (door === "leave") this.goAbove();
     else this.goBelow(door === "enter" ? this.deepestFloor : (floor ?? 0) + 1);
-    this.placeCamera(1);
+    this.snapCamera();
     this.updateSky();
     await this.stage.prepare();
     this.previousTime = 0;
@@ -635,7 +653,7 @@ export class World {
     this.sparks.update(delta);
     this.scenery.trees.update(this.spot);
     this.noticeSurroundings();
-    this.placeCamera(1 - Math.exp(-delta * (this.talkingTo ? 4.5 : this.dungeon.intro ? 3.2 : 13)));
+    this.placeCamera(delta);
     this.updateSky();
     this.reportHud(delta);
   }
@@ -644,6 +662,9 @@ export class World {
     if (!this.walker.riding) return;
     this.walker.riding = false;
     this.horseSpot.copy(this.walker.position);
+    this.walker.stepAside(STEP_DOWN);
+    this.heroSlip.subVectors(this.horseSpot, this.walker.position);
+    this.heroSlip.y += SADDLE_LIFT;
     this.events.onRiding(false);
   }
 
@@ -783,10 +804,12 @@ export class World {
       this.walker.moveTo(start);
       this.walker.facing = Math.PI;
       this.controls.yaw = 0;
+      this.snapCamera();
       this.events.onNotice("You wake at the stair. They have gone back to stone. Try again!");
       return;
     }
     this.walker.moveTo(START);
+    this.snapCamera();
     this.sparks.burst(START, 1, "#ffe2a0", 40, 4);
     this.events.onNotice("Maela carried you home. Nothing is lost. Try again!");
   }
@@ -836,11 +859,11 @@ export class World {
     if (riding) this.horse.root.rotation.set(0, facing, lean * 0.4);
     this.horse.animate(riding ? speed : 0, this.clock, delta, riding && airborne);
     if (riding) {
-      const bounce =
-        Math.sin(this.clock * lerp(4, 13, clamp01(speed / 18))) * 0.045 * clamp01(speed / 6);
-      root.position.y += SADDLE_HEIGHT - HIP_HEIGHT + 0.09 + bounce;
+      root.position.y += SADDLE_LIFT + this.horse.rise;
       this.playHooves(speed, airborne, delta);
     }
+    this.heroSlip.multiplyScalar(Math.exp(-delta * 11));
+    root.position.add(this.heroSlip);
     this.hero.animate(
       {
         time: this.clock,
@@ -915,7 +938,7 @@ export class World {
   private reportHud(delta: number): void {
     this.untilHud -= delta;
     if (this.untilHud > 0) return;
-    this.untilHud = 0.1;
+    this.untilHud = HUD_SECONDS;
     const { spot, dungeon } = this;
     const goal = dungeon.floor === undefined ? this.goal : dungeon.goalFrom(spot);
     const heading = goal ? Math.atan2(-(goal.x - spot.x), -(goal.z - spot.z)) : 0;
@@ -947,63 +970,105 @@ export class World {
     return health === undefined ? undefined : { name: "Old Gloop", level: 5, health };
   }
 
-  private placeCamera(follow: number): void {
-    const { position, riding, speed } = this.walker;
+  /** Puts the camera behind the hero at once, after a jump to somewhere else. */
+  private snapCamera(): void {
+    const { position } = this.walker;
+    this.heroBefore.copy(position);
+    this.focus.copy(position);
+    this.cameraSlip.set(0, 0, 0);
+    this.targetSlip.set(0, 0, 0);
+    this.heroSlip.set(0, 0, 0);
+    this.placeCamera(0);
+  }
+
+  private placeCamera(delta: number): void {
     const { camera } = this.stage;
-    const wantedPosition = new Vector3();
-    const wantedTarget = new Vector3();
-    const portrait = camera.aspect < 1;
+    const isPortrait = camera.aspect < 1;
+    const followed = this.followHero(delta);
+    const scene = this.sceneCamera(isPortrait);
+    if (scene) {
+      const follow = 1 - Math.exp(-delta * (this.talkingTo ? 4.5 : 3.2));
+      camera.position.lerp(scene.position, follow);
+      this.cameraTarget.lerp(scene.target, follow);
+      this.cameraSlip.subVectors(camera.position, followed.position);
+      this.targetSlip.subVectors(this.cameraTarget, followed.target);
+    } else {
+      const left = Math.exp(-delta * 7);
+      camera.position.copy(followed.position).add(this.cameraSlip.multiplyScalar(left));
+      this.cameraTarget.copy(followed.target).add(this.targetSlip.multiplyScalar(left));
+    }
+    const ground = groundHeight(camera.position.x, camera.position.z);
+    camera.position.y = Math.max(camera.position.y, ground + 0.35);
+    camera.lookAt(this.cameraTarget);
+
+    this.shake = Math.max(0, this.shake - delta * 3.3);
+    if (this.shake > 0) camera.rotation.z += Math.sin(this.clock * 70) * 0.012 * this.shake;
+    const rush = this.talkingTo ? 0 : clamp01((this.walker.speed - 6) / 14);
+    const wantedFov = (isPortrait ? 64 : 52) + rush * 13;
+    if (Math.abs(camera.fov - wantedFov) < 0.05) return;
+    camera.fov = lerp(camera.fov, wantedFov, delta === 0 ? 1 : 1 - Math.exp(-delta * 5));
+    camera.updateProjectionMatrix();
+  }
+
+  /** Looking around answers at once. Only the hero's own movement is trailed. */
+  private followHero(delta: number): { position: Vector3; target: Vector3 } {
+    const { position, riding } = this.walker;
+    const { yaw, pitch, distance } = this.controls;
+    for (const axis of ["x", "y", "z"] as const)
+      this.focus[axis] = trail(
+        this.focus[axis],
+        this.heroBefore[axis],
+        position[axis],
+        CAMERA_CATCH_UP,
+        delta,
+      );
+    this.heroBefore.copy(position);
+    const ease = delta === 0 ? 1 : 1 - Math.exp(-delta * 7);
+    this.eyeHeight = lerp(this.eyeHeight, riding ? EYE_ON_HORSE : EYE_ON_FOOT, ease);
+    const target = this.focus.clone().setY(this.focus.y + this.eyeHeight);
+    const away = new Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.cos(yaw) * Math.cos(pitch),
+    );
+    const back = riding ? 2.8 : this.dungeon.boss ? 1.6 : 0;
+    const clear = this.walker.clearDistance(target, away, distance + back);
+    const catchUp = clear < this.pullBack ? 20 : 6;
+    this.pullBack = lerp(this.pullBack, clear, delta === 0 ? 1 : 1 - Math.exp(-delta * catchUp));
+    return { position: away.multiplyScalar(this.pullBack).add(target), target };
+  }
+
+  /** Where the camera stands for a talk or a boss's entrance. */
+  private sceneCamera(isPortrait: boolean): { position: Vector3; target: Vector3 } | undefined {
+    const { position } = this.walker;
     if (this.talkingTo) {
       const spot = NPC_SPOTS[this.talkingTo];
       const base = this.npcs[this.talkingTo].root.position;
       const toward = new Vector3(position.x - spot.x, 0, position.z - spot.z).normalize();
       const side = new Vector3(toward.z, 0, -toward.x);
-      wantedTarget
-        .copy(base)
-        .add(new Vector3(0, portrait ? 1.3 : 1.43, 0))
-        .addScaledVector(side, portrait ? 0 : -0.34);
-      wantedPosition
-        .copy(base)
-        .addScaledVector(toward, portrait ? 2.6 : 1.75)
-        .addScaledVector(side, 0.62)
-        .setY(base.y + 1.6);
-    } else if (this.dungeon.intro) {
-      const { x, z } = this.dungeon.intro;
-      const toward = new Vector3(position.x - x, 0, position.z - z).normalize();
-      wantedTarget.set(x, 2.5, z);
-      wantedPosition
-        .copy(wantedTarget)
-        .addScaledVector(toward, 6.4)
-        .add(new Vector3(toward.z * 2.2, -1.5, -toward.x * 2.2));
-    } else {
-      const { yaw, pitch } = this.controls;
-      const back = riding ? 2.8 : this.dungeon.boss ? 1.6 : 0;
-      const distance = this.controls.distance + back;
-      wantedTarget.copy(position).setY(position.y + (riding ? 2.75 : 1.72));
-      wantedPosition.set(
-        Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        Math.cos(yaw) * Math.cos(pitch),
-      );
-      wantedPosition
-        .multiplyScalar(this.walker.clearDistance(wantedTarget, wantedPosition, distance))
-        .add(wantedTarget);
+      return {
+        target: base
+          .clone()
+          .add(new Vector3(0, isPortrait ? 1.3 : 1.43, 0))
+          .addScaledVector(side, isPortrait ? 0 : -0.34),
+        position: base
+          .clone()
+          .addScaledVector(toward, isPortrait ? 2.6 : 1.75)
+          .addScaledVector(side, 0.62)
+          .setY(base.y + 1.6),
+      };
     }
-    wantedPosition.y = Math.max(
-      wantedPosition.y,
-      groundHeight(wantedPosition.x, wantedPosition.z) + 0.35,
-    );
-    camera.position.lerp(wantedPosition, follow);
-    this.cameraTarget.lerp(wantedTarget, follow);
-    camera.lookAt(this.cameraTarget);
-
-    this.shake = Math.max(0, this.shake - 0.055);
-    if (this.shake > 0) camera.rotation.z += Math.sin(this.clock * 70) * 0.012 * this.shake;
-    const rush = this.talkingTo ? 0 : clamp01((speed - 6) / 14);
-    const wantedFov = (portrait ? 64 : 52) + rush * 13;
-    if (Math.abs(camera.fov - wantedFov) < 0.05) return;
-    camera.fov = lerp(camera.fov, wantedFov, 0.08);
-    camera.updateProjectionMatrix();
+    if (!this.dungeon.intro) return undefined;
+    const { x, z } = this.dungeon.intro;
+    const toward = new Vector3(position.x - x, 0, position.z - z).normalize();
+    const target = new Vector3(x, 2.5, z);
+    return {
+      target,
+      position: target
+        .clone()
+        .addScaledVector(toward, 6.4)
+        .add(new Vector3(toward.z * 2.2, -1.5, -toward.x * 2.2)),
+    };
   }
 
   private updateSky(): void {

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Action } from "../world/controls";
 import { ELEMENTS, type Element } from "../world/magic";
 import type { Hud } from "../world/World";
+import { type Feed, useFeed } from "./Feed";
 
 interface ButtonProps {
   label: string;
@@ -77,20 +78,23 @@ export function ActionButtons({
   riding,
   onAction,
 }: {
-  hud: Hud;
+  hud: Feed<Hud>;
   element: Element;
   isTouch: boolean;
   riding: boolean;
   onAction(action: Action): void;
 }) {
   const { color, skill, ultimate } = ELEMENTS[element];
+  const skillWait = useFeed(hud, (now) => Math.ceil(now.skillWait * 60) / 60);
+  const energy = useFeed(hud, (now) => now.energy);
+  const isTired = useFeed(hud, (now) => now.stamina < 0.16);
   const press = (action: Action) => () => onAction(action);
   const skillButton = (className: string) => (
     <RoundButton
       label={skill}
       hotkey="E"
       isTouch={isTouch}
-      waiting={hud.skillWait}
+      waiting={skillWait}
       color={color}
       className={className}
       onPress={press("skill")}
@@ -103,7 +107,7 @@ export function ActionButtons({
       label={ultimate}
       hotkey="Q"
       isTouch={isTouch}
-      waiting={1 - hud.energy}
+      waiting={1 - energy}
       color={color}
       className={className}
       onPress={press("ultimate")}
@@ -146,7 +150,7 @@ export function ActionButtons({
         label="Dash"
         hotkey=""
         isTouch
-        waiting={hud.stamina < 0.16 ? 1 : 0}
+        waiting={isTired ? 1 : 0}
         className="right-45 bottom-12 size-13"
         onPress={press("dash")}
       >

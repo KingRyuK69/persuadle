@@ -9,7 +9,7 @@ import {
   PerspectiveCamera,
   Scene,
   Vector2,
-  type Vector3,
+  Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -24,6 +24,9 @@ import { lowerQuality, QUALITIES, type QualityName, rememberQuality } from "./qu
 
 const SHADOW_DEPTH = 150;
 const SMOOTH_FPS = 52;
+const FAR_TOO_SLOW_FPS = 36;
+/** Easing off has to buy at least this much speed to be kept. */
+const WORTHWHILE_GAIN = 1.06;
 const CHECK_SECONDS = 1.2;
 const WARMUP_FRAMES = 20;
 const SHARPNESS_STEP = 0.14;
@@ -42,6 +45,7 @@ export class Stage {
   readonly camera = new PerspectiveCamera(52, 1, 0.1, 1100);
   quality: QualityName = "medium";
 
+  private isAdapting: boolean;
   private readonly renderer: WebGLRenderer;
   private readonly composer: EffectComposer;
   private readonly bloom = new UnrealBloomPass(new Vector2(1, 1), 0.2, 0.75, 0.92);
@@ -53,14 +57,17 @@ export class Stage {
   private measuring: number[] | undefined;
   private warmup = WARMUP_FRAMES;
   private sharpness = 1;
-  private frame = 0;
+  private before: { fps: number; quality: QualityName; sharpness: number } | undefined;
+  private readonly across = new Vector3();
+  private readonly along = new Vector3();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly adaptive: boolean,
+    adaptive: boolean,
     firstQuality: QualityName,
     private readonly onQuality: (quality: QualityName) => void,
   ) {
+    this.isAdapting = adaptive;
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: QUALITIES[firstQuality].smoothEdges,
@@ -75,7 +82,6 @@ export class Stage {
     this.sun.castShadow = true;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = SHADOW_DEPTH;
-    this.renderer.shadowMap.autoUpdate = false;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.radius = 2.2;
@@ -140,22 +146,19 @@ export class Stage {
     shared.uNight.value = daylight.night;
     shared.uSunColor.value.copy(daylight.lightColor).multiplyScalar(daylight.lightStrength / 3.2);
 
-    const { shadowReach, shadowEvery } = QUALITIES[this.quality];
-    this.frame++;
-    if (this.frame % shadowEvery !== 0) return;
-    this.renderer.shadowMap.needsUpdate = true;
+    const { shadowReach } = QUALITIES[this.quality];
     const texel = (shadowReach * 2) / this.sun.shadow.mapSize.x;
     const ahead = shadowReach * 0.35;
-    const snap = (value: number) => Math.round(value / texel) * texel;
-    this.sun.target.position.set(
-      snap(focus.x - Math.sin(yaw) * ahead),
-      snap(focus.y),
-      snap(focus.z - Math.cos(yaw) * ahead),
-    );
-    this.sun.position
-      .copy(daylight.lightDirection)
-      .multiplyScalar(72)
-      .add(this.sun.target.position);
+    const { position } = this.sun.target;
+    position.set(focus.x - Math.sin(yaw) * ahead, focus.y, focus.z - Math.cos(yaw) * ahead);
+    // Moving the shadows by whole dots, as the sun sees them, keeps their edges from crawling.
+    this.across.set(0, 1, 0).cross(daylight.lightDirection).normalize();
+    this.along.copy(daylight.lightDirection).cross(this.across);
+    for (const axis of [this.across, this.along]) {
+      const dots = position.dot(axis) / texel;
+      position.addScaledVector(axis, (Math.round(dots) - dots) * texel);
+    }
+    this.sun.position.copy(daylight.lightDirection).multiplyScalar(72).add(position);
   }
 
   render(elapsed: number): void {
@@ -222,25 +225,41 @@ export class Stage {
       return;
     }
     this.measuring?.push(elapsed);
-    if (!this.adaptive) return;
+    if (!this.isAdapting) return;
     this.frames.push(elapsed);
     if (this.frames.length < CHECK_SECONDS * 20) return;
     const { seconds, averageFps } = summarizeFrames(this.frames);
     if (seconds < CHECK_SECONDS) return;
     this.frames = [];
-    if (averageFps < SMOOTH_FPS) this.easeOff();
+    if (averageFps >= SMOOTH_FPS) {
+      if (this.before && this.before.quality !== this.quality) rememberQuality(this.quality);
+      this.before = undefined;
+    } else if (this.before && averageFps < this.before.fps * WORTHWHILE_GAIN) this.giveBack();
+    else this.easeOff(averageFps);
   }
 
-  private easeOff(): void {
-    if (this.sharpness - SHARPNESS_STEP >= LOWEST_SHARPNESS) {
+  /** The browser is holding the speed down, as phones do to save power. Keep the better picture. */
+  private giveBack(): void {
+    const { before } = this;
+    this.isAdapting = false;
+    this.before = undefined;
+    if (!before) return;
+    if (before.quality !== this.quality) this.setQuality(before.quality);
+    this.sharpness = before.sharpness;
+    this.resize();
+  }
+
+  private easeOff(fps: number): void {
+    this.before = { fps, quality: this.quality, sharpness: this.sharpness };
+    const lower = lowerQuality(this.quality);
+    const canSoften = this.sharpness - SHARPNESS_STEP >= LOWEST_SHARPNESS;
+    if (lower && (fps < FAR_TOO_SLOW_FPS || !canSoften)) this.setQuality(lower);
+    else if (canSoften) {
       this.sharpness -= SHARPNESS_STEP;
       this.restartChecks();
       this.resize();
-      return;
+    } else {
+      this.isAdapting = false;
     }
-    const lower = lowerQuality(this.quality);
-    if (!lower) return;
-    rememberQuality(lower);
-    this.setQuality(lower);
   }
 }

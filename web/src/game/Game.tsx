@@ -35,6 +35,7 @@ import { ActionButtons } from "./ActionButtons";
 import { BigMap } from "./BigMap";
 import { ChooseAdventure } from "./ChooseAdventure";
 import { ChooseCharacter } from "./ChooseCharacter";
+import { Feed, useFeed } from "./Feed";
 import { GuildCard } from "./GuildCard";
 import { GuildDesk } from "./GuildDesk";
 import { QuestTracker, Vitals } from "./Hud";
@@ -44,6 +45,7 @@ import { MiniMap } from "./MiniMap";
 import { PauseMenu } from "./PauseMenu";
 import { Popups } from "./Popups";
 import { Settings } from "./Settings";
+import { Stick } from "./Stick";
 import { TalkPanel } from "./TalkPanel";
 import { useRecent } from "./useRecent";
 
@@ -226,7 +228,7 @@ function Valley({
   }));
   const [progress, setProgress] = useState(0);
   const [hasBegun, setHasBegun] = useState(() => new URLSearchParams(location.search).has("hold"));
-  const [popups, setPopups] = useState<readonly Popup[]>([]);
+  const [popups] = useState(() => new Feed<readonly Popup[]>([]));
   const [showMap, setShowMap] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [aim, setAim] = useState<AimMode>("assist");
@@ -240,9 +242,10 @@ function Valley({
   const [riding, setRiding] = useState(false);
   const [showCard, setShowCard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [stick, setStick] = useState<StickState>();
+  const [stick] = useState(() => new Feed<StickState | undefined>(undefined));
   const [quality, setQuality] = useState<QualityName>("medium");
-  const [hud, setHud] = useState<Hud>(NO_HUD);
+  const [hud] = useState(() => new Feed<Hud>(NO_HUD));
+  const isRacing = useFeed(hud, ({ race }) => race !== undefined);
   const [message, setMessage] = useState<Message>();
   const [brief, setBrief] = useState<Quest>();
   const [loadedMegabytes, setLoadedMegabytes] = useState<number>();
@@ -362,11 +365,11 @@ function Valley({
           deepestFloor: deepestFloor(visited),
         },
         {
-          onPopup: (popup) => setPopups((shown) => [...shown.slice(-MOST_POPUPS), popup]),
+          onPopup: (popup) => popups.set([...popups.current.slice(-MOST_POPUPS), popup]),
           onNear: setNear,
-          onStick: setStick,
+          onStick: stick.set,
           onQuality: setQuality,
-          onHud: setHud,
+          onHud: hud.set,
           onRiding: setRiding,
           onDeed: (deed) => events.current.onDeed(deed),
           onPlace: (place: Place) => events.current.onPlace(place),
@@ -394,7 +397,7 @@ function Valley({
       isGone = true;
       created?.dispose();
     };
-  }, []);
+  }, [hud, popups, stick]);
 
   useEffect(() => {
     if (world && hasBegun) announce(questFor(latest.current.questsDone));
@@ -627,12 +630,12 @@ function Valley({
 
       {isPlaying && (
         <>
-          <Popups popups={popups} />
+          <Popups feed={popups} />
           <Vitals hud={hud} name={`${adventurer.name} · Rank ${rankOf(adventurer.xp).letter}`} />
           <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] flex items-start gap-3">
             <div className="lg:fixed lg:bottom-8 lg:left-6">
               <MiniMap
-                hud={hud}
+                feed={hud}
                 goal={quest.spot}
                 visited={adventurer.visited}
                 onOpen={() => setShowMap(true)}
@@ -703,7 +706,7 @@ function Valley({
             </button>
           )}
           {!isTouch &&
-            !hud.race &&
+            !isRacing &&
             !world.controls.isMouseCaptured &&
             !showCard &&
             !showMap &&
@@ -771,18 +774,7 @@ function Valley({
         className={`pointer-events-none absolute inset-0 z-20 bg-[#050406] transition-opacity duration-400 ${isDark ? "opacity-100" : "opacity-0"}`}
       />
 
-      {stick && isPlaying && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute size-28 -translate-1/2 rounded-full border border-parchment/40 bg-night/25"
-          style={{ left: stick.originX, top: stick.originY }}
-        >
-          <div
-            className="absolute top-1/2 left-1/2 size-12 -translate-1/2 rounded-full bg-parchment/70"
-            style={{ marginLeft: stick.x, marginTop: stick.y }}
-          />
-        </div>
-      )}
+      {isPlaying && <Stick feed={stick} />}
       {(talkingTo === "oren" || talkingTo === "toma") && (
         <TalkPanel
           key={talkingTo}
@@ -826,7 +818,7 @@ function Valley({
       )}
       {showMap && world && (
         <BigMap
-          hud={hud}
+          hud={hud.current}
           goal={quest.spot}
           questsDone={adventurer.questsDone}
           visited={adventurer.visited}

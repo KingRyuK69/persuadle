@@ -14,6 +14,7 @@ import { enchant } from "./enchant";
 import { createBeard, createFaceShell, createHair, createSkull, paintFace } from "./head";
 import { loft } from "./loft";
 import { mergeParts } from "./mergeParts";
+import { createPoseBlend } from "./motion";
 import { clamp01, lerp, noise, smoothstep } from "./noise";
 
 export interface Outfit {
@@ -61,7 +62,11 @@ export interface Motion {
 }
 
 export const HIP_HEIGHT = 0.93;
-const STRIDE_RATE = 2.35;
+/** Steps per metre, walking and running, so feet land instead of blurring. */
+const WALK_STRIDE = 2.1;
+const RUN_STRIDE = 1.6;
+const SWING_JOIN_SECONDS = 0.1;
+const JOIN_SECONDS = 0.2;
 
 type Pose = readonly [raise: number, sweep: number, spread: number, twist: number];
 /** Down-cut, back-cut, then a heavy overhead finish. */
@@ -548,6 +553,14 @@ export function createFigure(outfit: Outfit): Figure {
 
   let stride = 0;
   let run = 0;
+  let reach = 0;
+  const join = createPoseBlend([
+    hips,
+    chest,
+    head,
+    ...arms.flatMap(({ shoulder, elbow }) => [shoulder, elbow]),
+    ...legs.flatMap(({ hip, knee }) => [hip, knee]),
+  ]);
 
   return {
     root,
@@ -564,9 +577,9 @@ export function createFigure(outfit: Outfit): Figure {
       run = lerp(run, clamp01(speed / 8), follow);
       sway.value = lerp(sway.value, clamp01(groundSpeed / 8) + (airborne ? 0.5 : 0), follow * 0.6);
       seated.value = lerp(seated.value, riding ? 1 : 0, follow);
-      stride += delta * speed * STRIDE_RATE;
+      stride += delta * speed * lerp(WALK_STRIDE, RUN_STRIDE, run);
       const breath = Math.sin(time * 1.7) * alive;
-      const reach = Math.min(1, speed / 1.6) * lerp(0.62, 1.02, run);
+      reach = lerp(reach, Math.min(1, speed / 1.6) * lerp(0.62, 1.02, run), follow);
 
       hips.position.y = HIP_HEIGHT + Math.abs(Math.sin(stride)) * 0.055 * reach - run * 0.03;
       hips.rotation.x = run * 0.16;
@@ -624,6 +637,12 @@ export function createFigure(outfit: Outfit): Figure {
         shoulder.rotation.z = side * (0.15 + run * 0.06 + (airborne ? 0.55 : 0) + breath * 0.012);
         elbow.rotation.x = -0.18 - run * 1.05 - talk * 1.7;
       }
+      const isSwinging = swing !== undefined;
+      join(
+        `${airborne} ${riding} ${isSwinging && combo}`,
+        isSwinging ? SWING_JOIN_SECONDS : JOIN_SECONDS,
+        delta,
+      );
       const open =
         gesture * (0.35 + 0.65 * Math.abs(Math.sin(time * 9.5) * Math.sin(time * 6.1 + 1)));
       if (beard) beard.position.y = -open * 0.006;

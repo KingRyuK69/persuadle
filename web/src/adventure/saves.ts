@@ -1,4 +1,5 @@
 import { type Adventurer, FRIENDS, LOOKS, MAX_BLADE } from "./adventurer";
+import { catchUp } from "./quests";
 
 export interface SaveStore {
   load(): Adventurer | undefined;
@@ -62,7 +63,7 @@ export function parseAdventurer(text: string | null): Adventurer | undefined {
       saved.friends.every((friend) => FRIENDS.includes(friend)) &&
       Array.isArray(saved.visited) &&
       saved.visited.every((id) => typeof id === "string");
-    return isValid ? (saved as Adventurer) : undefined;
+    return isValid ? catchUp(saved as Adventurer) : undefined;
   } catch {
     return undefined;
   }

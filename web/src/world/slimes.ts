@@ -2,7 +2,7 @@ import { Group } from "three";
 import type { Enemies, Hit, Impact } from "./enemies";
 import { createGel, type GelBody } from "./gel";
 import { groundHeight } from "./ground";
-import { clamp01, seededRandom } from "./noise";
+import { clamp01, lerp, seededRandom } from "./noise";
 import { distanceBetween, type Place, type Spot } from "./places";
 
 export interface SlimeKind {
@@ -66,6 +66,7 @@ interface Slime extends Spot {
   respawn: number;
   turn: number;
   flat: number;
+  tall: number;
   landed: boolean;
 }
 
@@ -99,6 +100,7 @@ export class Slimes implements Enemies {
         respawn: 0,
         turn: this.random() * 6,
         flat: 0,
+        tall: 1,
         landed: true,
       };
     });
@@ -273,7 +275,8 @@ export class Slimes implements Enemies {
       ? -crouch - Math.sin(slime.flat * Math.PI) * 0.32
       : Math.min(0.24, Math.abs(slime.rise) * 0.035);
     const breath = slime.landed ? Math.sin(slime.wait * 7 + slime.home.x) * 0.02 : 0;
-    const tall = 1 + stretch + breath;
+    slime.tall = lerp(slime.tall, 1 + stretch + breath, 1 - Math.exp(-delta * 26));
+    const { tall } = slime;
     root.visible = size > 0;
     root.position.set(slime.x, groundHeight(slime.x, slime.z) + slime.height, slime.z);
     root.rotation.y = slime.turn;

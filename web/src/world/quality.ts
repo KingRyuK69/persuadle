@@ -10,8 +10,6 @@ export interface Quality {
   bloom: boolean;
   /** How far shadows reach, in metres. */
   shadowReach: number;
-  /** Shadows are redrawn once every this many frames. */
-  shadowEvery: number;
   smoothEdges: boolean;
 }
 
@@ -25,7 +23,6 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 768,
     bloom: false,
     shadowReach: 17,
-    shadowEvery: 3,
     smoothEdges: false,
   },
   medium: {
@@ -37,7 +34,6 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 1024,
     bloom: false,
     shadowReach: 22,
-    shadowEvery: 2,
     smoothEdges: true,
   },
   high: {
@@ -49,7 +45,6 @@ export const QUALITIES: Record<QualityName, Quality> = {
     shadowSize: 2048,
     bloom: true,
     shadowReach: 30,
-    shadowEvery: 1,
     smoothEdges: true,
   },
 };
